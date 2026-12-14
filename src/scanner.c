@@ -109,6 +109,10 @@ enum Token {
     // call's arguments (`{0 => f "a",\n}`)
     TRAILING_COMMA,
 
+    // Lookahead-disambiguated keyword/identifier names (`if:`, `record R, when : T`)
+    NAMED_ARG_NAME,
+    KEYWORD_TYPE_DECL_NAME,
+
     // Never returned
     START_OF_PARENLESS_ARGS,
     END_OF_RANGE,
@@ -319,19 +323,6 @@ static void lex_advance(TSLexer *lexer) {
     lexer->advance(lexer, false);
 }
 
-// After a keyword: is it followed by ` : ` (a type declaration named by the
-// keyword, `getter ensure : T`)? Marks the token end at the keyword first,
-// so a "no" leaves the keyword token unchanged; the lookahead past it is
-// only peeked.
-static bool keyword_is_type_declaration_name(TSLexer *lexer) {
-    lexer->mark_end(lexer);
-    if (lexer->lookahead != ' ' && lexer->lookahead != '\t') { return false; }
-    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') { lexer->advance(lexer, false); }
-    if (lexer->lookahead != ':') { return false; }
-    lexer->advance(lexer, false);
-    return lexer->lookahead == ' ' || lexer->lookahead == '\t';
-}
-
 static bool next_char_is_identifier(TSLexer *lexer) {
     int32_t lookahead = lexer->lookahead;
 
@@ -342,6 +333,12 @@ static bool next_char_is_identifier(TSLexer *lexer) {
         || lookahead >= 0xa0;
 }
 
+static bool is_ident_start(int32_t codepoint) {
+    return ('a' <= codepoint && codepoint <= 'z')
+        || (codepoint == '_')
+        || (0x00a0 <= codepoint && codepoint <= 0x10ffffff);
+}
+
 static bool is_ident_part(int32_t codepoint) {
     // identifier token characters are in the range [0-9A-Za-z_\u{00a0}-\u{10ffff}]
     // (except for the first and last character)
@@ -350,6 +347,155 @@ static bool is_ident_part(int32_t codepoint) {
         || ('a' <= codepoint && codepoint <= 'z')
         || (codepoint == '_')
         || (0x00a0 <= codepoint && codepoint <= 0x10ffffff);
+}
+
+static bool is_crystal_keyword(const char *word, size_t len) {
+    static const char *const keywords[] = {
+        "abstract", "alias", "alignof", "annotation", "as", "asm",
+        "begin", "break", "case", "class", "def", "do",
+        "else", "elsif", "end", "ensure", "enum", "extend",
+        "false", "for", "fun", "if", "in", "include",
+        "instance_alignof", "instance_sizeof", "is_a", "lib", "macro", "module",
+        "next", "nil", "of", "offsetof", "out", "pointerof",
+        "private", "protected", "require", "rescue", "responds_to", "return",
+        "select", "self", "sizeof", "struct", "super", "then",
+        "true", "type", "typeof", "uninitialized", "union", "unless",
+        "until", "verbatim", "when", "while", "with", "yield",
+    };
+    for (size_t i = 0; i < sizeof(keywords) / sizeof(keywords[0]); i++) {
+        if (strlen(keywords[i]) == len && memcmp(word, keywords[i], len) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool lookahead_can_start_type(TSLexer *lexer) {
+    while (iswspace(lexer->lookahead)) {
+        lex_advance(lexer);
+    }
+    int32_t c = lexer->lookahead;
+    if (('A' <= c && c <= 'Z') || c == ':' || c == '(' || c == '{' || c == '-' || c == '_' || c >= 0xa0) {
+        return true;
+    }
+    if (c == 's') {
+        const char *rest = "self";
+        for (size_t i = 0; rest[i] != '\0'; i++) {
+            if (lexer->lookahead != (int32_t)rest[i]) {
+                return false;
+            }
+            lex_advance(lexer);
+        }
+        return !is_ident_part(lexer->lookahead);
+    }
+    if (c == 't') {
+        const char *rest = "typeof";
+        for (size_t i = 0; rest[i] != '\0'; i++) {
+            if (lexer->lookahead != (int32_t)rest[i]) {
+                return false;
+            }
+            lex_advance(lexer);
+        }
+        return !is_ident_part(lexer->lookahead);
+    }
+    return false;
+}
+
+static bool emit_reg_or_mod_keyword(TSLexer *lexer, const bool *valid_symbols, Token reg, Token mod) {
+    if (!valid_symbols[reg] && !valid_symbols[mod]) {
+        return false;
+    }
+    if (valid_symbols[mod] && !valid_symbols[reg]) {
+        lexer->result_symbol = mod;
+    } else if (valid_symbols[reg] && !valid_symbols[mod]) {
+        lexer->result_symbol = reg;
+    } else {
+        lexer->result_symbol = mod;
+    }
+    return true;
+}
+
+static bool scan_named_arg_or_keyword_type_decl(TSLexer *lexer, const bool *valid_symbols) {
+    bool can_end_with = valid_symbols[END_OF_WITH_EXPRESSSION] && lexer->lookahead == 'y';
+    if (can_end_with) {
+        lexer->mark_end(lexer);
+    }
+
+    char word[24];
+    size_t len = 0;
+    bool overflow = false;
+
+    while (is_ident_part(lexer->lookahead)) {
+        if (lexer->lookahead < 0x80 && len < sizeof(word)) {
+            word[len++] = (char)lexer->lookahead;
+        } else {
+            overflow = true;
+        }
+        lex_advance(lexer);
+    }
+
+    bool at_boundary = !next_char_is_identifier(lexer);
+    bool has_suffix = false;
+    if (valid_symbols[NAMED_ARG_NAME] && (lexer->lookahead == '?' || lexer->lookahead == '!')) {
+        lex_advance(lexer);
+        has_suffix = true;
+    }
+
+    if (valid_symbols[NAMED_ARG_NAME] && lexer->lookahead == ':') {
+        lexer->mark_end(lexer);
+        lex_advance(lexer);
+        if (lexer->lookahead != ':') {
+            lexer->result_symbol = NAMED_ARG_NAME;
+            return true;
+        }
+        return false;
+    }
+
+    if (can_end_with && !has_suffix && !overflow && at_boundary && len == 5 && memcmp(word, "yield", 5) == 0) {
+        lexer->result_symbol = END_OF_WITH_EXPRESSSION;
+        return true;
+    }
+
+    lexer->mark_end(lexer);
+
+    if (valid_symbols[KEYWORD_TYPE_DECL_NAME]
+        && !has_suffix
+        && !overflow
+        && is_crystal_keyword(word, len)
+        && (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+            lex_advance(lexer);
+        }
+        if (lexer->lookahead == ':') {
+            lex_advance(lexer);
+            if (iswspace(lexer->lookahead) && lookahead_can_start_type(lexer)) {
+                lexer->result_symbol = KEYWORD_TYPE_DECL_NAME;
+                return true;
+            }
+        }
+    }
+
+    if (!has_suffix && !overflow && at_boundary) {
+        if (len == 2 && memcmp(word, "if", 2) == 0) {
+            if (emit_reg_or_mod_keyword(lexer, valid_symbols, REGULAR_IF_KEYWORD, MODIFIER_IF_KEYWORD)) {
+                return true;
+            }
+        } else if (len == 6 && memcmp(word, "unless", 6) == 0) {
+            if (emit_reg_or_mod_keyword(lexer, valid_symbols, REGULAR_UNLESS_KEYWORD, MODIFIER_UNLESS_KEYWORD)) {
+                return true;
+            }
+        } else if (len == 6 && memcmp(word, "rescue", 6) == 0) {
+            if (emit_reg_or_mod_keyword(lexer, valid_symbols, REGULAR_RESCUE_KEYWORD, MODIFIER_RESCUE_KEYWORD)) {
+                return true;
+            }
+        } else if (len == 6 && memcmp(word, "ensure", 6) == 0) {
+            if (emit_reg_or_mod_keyword(lexer, valid_symbols, REGULAR_ENSURE_KEYWORD, MODIFIER_ENSURE_KEYWORD)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 // Usually scan_whitespace will handle starting heredocs, but it won't be called if a heredoc is
@@ -1972,6 +2118,12 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
         return true;
     }
 
+    if (!valid_symbols[ERROR_RECOVERY]
+        && (valid_symbols[NAMED_ARG_NAME] || valid_symbols[KEYWORD_TYPE_DECL_NAME])
+        && is_ident_start(lexer->lookahead)) {
+        return scan_named_arg_or_keyword_type_decl(lexer, valid_symbols);
+    }
+
     switch (lexer->lookahead) {
         case '{':
             lex_advance(lexer);
@@ -2890,11 +3042,6 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
                     return false;
                 }
 
-                if (keyword_is_type_declaration_name(lexer)) {
-                    // `getter ensure : T`: an accessor named by the keyword
-                    return false;
-                }
-
                 if (valid_symbols[MODIFIER_ENSURE_KEYWORD] && !valid_symbols[REGULAR_ENSURE_KEYWORD]) {
                     lexer->result_symbol = MODIFIER_ENSURE_KEYWORD;
                     return true;
@@ -2922,11 +3069,6 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
                 lex_advance(lexer);
                 if (next_char_is_identifier(lexer)) {
                     // This is some other identifier, not 'if'
-                    return false;
-                }
-
-                if (keyword_is_type_declaration_name(lexer)) {
-                    // `getter if : T`: an accessor named by the keyword
                     return false;
                 }
 
@@ -2967,11 +3109,6 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
                     return false;
                 }
 
-                if (keyword_is_type_declaration_name(lexer)) {
-                    // `getter rescue : T`: an accessor named by the keyword
-                    return false;
-                }
-
                 if (valid_symbols[MODIFIER_RESCUE_KEYWORD] && !valid_symbols[REGULAR_RESCUE_KEYWORD]) {
                     lexer->result_symbol = MODIFIER_RESCUE_KEYWORD;
                     return true;
@@ -3005,11 +3142,6 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
                 lex_advance(lexer);
                 if (next_char_is_identifier(lexer)) {
                     // This is some other identifier, not 'unless'
-                    return false;
-                }
-
-                if (keyword_is_type_declaration_name(lexer)) {
-                    // `getter unless : T`: an accessor named by the keyword
                     return false;
                 }
 
@@ -3151,6 +3283,8 @@ bool tree_sitter_crystal_external_scanner_scan(void *payload, TSLexer *lexer, co
     LOG_SYMBOL(MACRO_CONTENT);
     LOG_SYMBOL(MACRO_CONTENT_NESTING);
     LOG_SYMBOL(TRAILING_COMMA);
+    LOG_SYMBOL(NAMED_ARG_NAME);
+    LOG_SYMBOL(KEYWORD_TYPE_DECL_NAME);
     LOG_SYMBOL(START_OF_PARENLESS_ARGS);
     LOG_SYMBOL(END_OF_RANGE);
     LOG_SYMBOL(START_OF_MACRO_VAR_EXPS);

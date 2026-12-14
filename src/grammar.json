@@ -12049,6 +12049,15 @@
             "type": "CHOICE",
             "members": [
               {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_named_arg_name"
+                },
+                "named": true,
+                "value": "identifier"
+              },
+              {
                 "type": "SYMBOL",
                 "name": "identifier"
               },
@@ -13547,10 +13556,21 @@
               "type": "ALIAS",
               "content": {
                 "type": "SYMBOL",
-                "name": "_keyword_type_declaration_name"
+                "name": "_keyword_type_decl_name"
               },
               "named": true,
               "value": "identifier"
+            }
+          },
+          {
+            "type": "STRING",
+            "value": ":"
+          },
+          {
+            "type": "IMMEDIATE_TOKEN",
+            "content": {
+              "type": "PATTERN",
+              "value": "\\s"
             }
           },
           {
@@ -13585,143 +13605,6 @@
                 "type": "BLANK"
               }
             ]
-          }
-        ]
-      }
-    },
-    "_keyword_type_declaration_name": {
-      "type": "TOKEN",
-      "content": {
-        "type": "SEQ",
-        "members": [
-          {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "STRING",
-                "value": "begin"
-              },
-              {
-                "type": "STRING",
-                "value": "end"
-              },
-              {
-                "type": "STRING",
-                "value": "else"
-              },
-              {
-                "type": "STRING",
-                "value": "elsif"
-              },
-              {
-                "type": "STRING",
-                "value": "ensure"
-              },
-              {
-                "type": "STRING",
-                "value": "rescue"
-              },
-              {
-                "type": "STRING",
-                "value": "then"
-              },
-              {
-                "type": "STRING",
-                "value": "when"
-              },
-              {
-                "type": "STRING",
-                "value": "in"
-              },
-              {
-                "type": "STRING",
-                "value": "do"
-              },
-              {
-                "type": "STRING",
-                "value": "case"
-              },
-              {
-                "type": "STRING",
-                "value": "select"
-              },
-              {
-                "type": "STRING",
-                "value": "if"
-              },
-              {
-                "type": "STRING",
-                "value": "unless"
-              },
-              {
-                "type": "STRING",
-                "value": "while"
-              },
-              {
-                "type": "STRING",
-                "value": "until"
-              },
-              {
-                "type": "STRING",
-                "value": "with"
-              },
-              {
-                "type": "STRING",
-                "value": "yield"
-              },
-              {
-                "type": "STRING",
-                "value": "self"
-              },
-              {
-                "type": "STRING",
-                "value": "true"
-              },
-              {
-                "type": "STRING",
-                "value": "false"
-              },
-              {
-                "type": "STRING",
-                "value": "nil"
-              },
-              {
-                "type": "STRING",
-                "value": "asm"
-              },
-              {
-                "type": "STRING",
-                "value": "typeof"
-              },
-              {
-                "type": "STRING",
-                "value": "sizeof"
-              },
-              {
-                "type": "STRING",
-                "value": "instance_sizeof"
-              },
-              {
-                "type": "STRING",
-                "value": "alignof"
-              },
-              {
-                "type": "STRING",
-                "value": "instance_alignof"
-              },
-              {
-                "type": "STRING",
-                "value": "pointerof"
-              },
-              {
-                "type": "STRING",
-                "value": "offsetof"
-              }
-            ]
-          },
-          {
-            "type": "PATTERN",
-            "value": "[ \\t]+:[ \\t]"
           }
         ]
       }
@@ -16465,6 +16348,14 @@
     {
       "type": "SYMBOL",
       "name": "_trailing_comma"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_named_arg_name"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_keyword_type_decl_name"
     },
     {
       "type": "SYMBOL",

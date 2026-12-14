@@ -149,6 +149,10 @@ module.exports = grammar({
     // trailing comma, `{0 => f "a",\n}`.
     $._trailing_comma,
 
+    // Lookahead-disambiguated keyword/identifier names (`if:`, `record R, when : T`).
+    $._named_arg_name,
+    $._keyword_type_decl_name,
+
     // These symbols are never actually returned. They signal the current scope
     // to the scanner.
     $._start_of_parenless_args,
@@ -2604,6 +2608,7 @@ module.exports = grammar({
 
     named_expr: $ => {
       const name = field('name', choice(
+        alias($._named_arg_name, $.identifier),
         $.identifier,
         alias($._constant_segment, $.identifier),
         alias($.identifier_method_call, $.identifier),
@@ -2844,17 +2849,14 @@ module.exports = grammar({
     // `getter begin : B`, `property else : A?`, `record R, end : E`: a
     // call argument written like a type declaration may be named by a
     // keyword (the compiler accepts it; the accessors are `x.begin`).
-    // One token up to the ` :` so the keyword can't be mistaken for a
-    // statement keyword (`end` closing the enclosing body).
+    // The scanner emits only the keyword name via lookahead, leaving `:`
+    // and whitespace separate so `var` does not swallow ` : `.
     keyword_type_declaration: $ => prec('assignment_operator', seq(
-      field('var', alias($._keyword_type_declaration_name, $.identifier)),
+      field('var', alias($._keyword_type_decl_name, $.identifier)),
+      ':',
+      token.immediate(/\s/),
       field('type', $._bare_type),
       optional(seq('=', field('value', $._expression))),
-    )),
-
-    _keyword_type_declaration_name: $ => token(seq(
-      choice('begin', 'end', 'else', 'elsif', 'ensure', 'rescue', 'then', 'when', 'in', 'do', 'case', 'select', 'if', 'unless', 'while', 'until', 'with', 'yield', 'self', 'true', 'false', 'nil', 'asm', 'typeof', 'sizeof', 'instance_sizeof', 'alignof', 'instance_alignof', 'pointerof', 'offsetof'),
-      /[ \t]+:[ \t]/,
     )),
 
     alias: $ => seq(
