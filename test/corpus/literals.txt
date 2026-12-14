@@ -2405,3 +2405,237 @@ MyHash(String, String | Int32){"foo" => "bar"}
           (literal_content))
         (string
           (literal_content))))))
+
+================================================================================
+empty and half-typed collection literals
+================================================================================
+
+class A
+  def m
+    e = {}
+  end
+
+  def n
+    b = 2
+  end
+end
+
+class B
+  def m
+    e = []
+  end
+
+  def n
+    b = 2
+  end
+end
+
+x = 1
+e = {}
+y = x
+
+x = 1
+e = []
+y = x
+
+def m
+  e = Set{}
+  a
+end
+
+def m
+  e = Hash{}
+  a
+end
+
+def m
+  e = {} of
+  a
+end
+
+def m
+  e = {} of String
+  a
+end
+
+def m
+  e = {} of String =>
+  a
+end
+
+def m
+  e = [] of
+  a
+end
+
+def m
+  e = {} of String =>
+end
+
+def m
+  e = [] of
+end
+
+def m
+  e = Hash{} of String =>
+  a
+end
+
+foo {}
+-> {}
+{ [] of String => 1 }
+{ {} of String => Int32, Int32 -> Int32 => %(#{8}) }
+{ {} of String => Int32, 77 }
+[] of
+  Int32
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (class_def
+    name: (constant)
+    body: (expressions
+      (method_def
+        name: (identifier)
+        body: (expressions
+          (assign
+            lhs: (identifier)
+            rhs: (hash))))
+      (method_def
+        name: (identifier)
+        body: (expressions
+          (assign
+            lhs: (identifier)
+            rhs: (integer))))))
+  (class_def
+    name: (constant)
+    body: (expressions
+      (method_def
+        name: (identifier)
+        body: (expressions
+          (assign
+            lhs: (identifier)
+            rhs: (array))))
+      (method_def
+        name: (identifier)
+        body: (expressions
+          (assign
+            lhs: (identifier)
+            rhs: (integer))))))
+  (assign
+    lhs: (identifier)
+    rhs: (integer))
+  (assign
+    lhs: (identifier)
+    rhs: (hash))
+  (assign
+    lhs: (identifier)
+    rhs: (identifier))
+  (assign
+    lhs: (identifier)
+    rhs: (integer))
+  (assign
+    lhs: (identifier)
+    rhs: (array))
+  (assign
+    lhs: (identifier)
+    rhs: (identifier))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (hash_like
+          name: (constant)
+          values: (hash)))
+      (identifier)))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (hash_like
+          name: (constant)
+          values: (hash)))
+      (identifier)))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (hash))
+      (identifier)))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (hash
+          of_key: (constant)))
+      (identifier)))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (hash
+          of_key: (constant)))
+      (identifier)))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (array))
+      (identifier)))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (hash
+          of_key: (constant)))))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (array))))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (hash_like
+          name: (constant)
+          values: (hash
+            of_key: (constant))))
+      (identifier)))
+  (call
+    method: (identifier)
+    block: (block))
+  (proc
+    block: (block))
+  (hash
+    (hash_entry
+      (array
+        of: (constant))
+      (integer)))
+  (hash
+    (hash_entry
+      (hash
+        of_key: (constant)
+        of_value: (proc_type
+          (constant)
+          (constant)
+          return: (constant)))
+      (string
+        (interpolation
+          (integer)))))
+  (tuple
+    (hash
+      of_key: (constant)
+      of_value: (constant))
+    (integer))
+  (array
+    of: (constant)))

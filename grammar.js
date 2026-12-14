@@ -158,6 +158,7 @@ module.exports = grammar({
     $._start_of_parenless_args,
     $._end_of_range,
     $._start_of_macro_var_exps,
+    $._of_type_continuation,
 
     // This symbol is not used in the grammar. It signals to the scanner when
     // error recovery mode is active.
@@ -949,7 +950,7 @@ module.exports = grammar({
     )),
 
     array: $ => {
-      const of_type = field('of', seq('of', $._bare_type))
+      const of_type = field('of', prec.right(seq('of', optional($._of_type_continuation), optional($._bare_type))))
 
       return choice(
         seq(
@@ -963,18 +964,24 @@ module.exports = grammar({
         seq(
           '[',
           ']',
-          of_type,
+          optional(of_type),
         ),
       )
     },
 
     hash: $ => {
-      const of_type = seq(
+      const of_type = prec.right(seq(
         'of',
-        field('of_key', $._bare_type),
-        '=>',
-        field('of_value', $._bare_type),
-      )
+        optional($._of_type_continuation),
+        optional(prec.right(seq(
+          field('of_key', $._bare_type),
+          optional(prec.right(seq(
+            '=>',
+            optional($._of_type_continuation),
+            optional(field('of_value', $._bare_type)),
+          ))),
+        ))),
+      ))
 
       return choice(
         seq(
@@ -988,7 +995,7 @@ module.exports = grammar({
         seq(
           alias($._start_of_hash_or_tuple, '{'),
           '}',
-          of_type,
+          optional(of_type),
         ),
       )
     },

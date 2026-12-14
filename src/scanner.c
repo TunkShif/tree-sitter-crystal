@@ -117,6 +117,7 @@ enum Token {
     START_OF_PARENLESS_ARGS,
     END_OF_RANGE,
     START_OF_MACRO_VAR_EXPS,
+    OF_TYPE_CONTINUATION,
 
     // Only used when error recovery mode is active
     ERROR_RECOVERY,
@@ -375,8 +376,12 @@ static bool lookahead_can_start_type(TSLexer *lexer) {
         lex_advance(lexer);
     }
     int32_t c = lexer->lookahead;
-    if (('A' <= c && c <= 'Z') || c == ':' || c == '(' || c == '{' || c == '-' || c == '_' || c >= 0xa0) {
+    if (('A' <= c && c <= 'Z') || c == ':' || c == '(' || c == '{' || c == '_' || c >= 0xa0) {
         return true;
+    }
+    if (c == '-') {
+        lex_advance(lexer);
+        return lexer->lookahead == '>';
     }
     if (c == 's') {
         const char *rest = "self";
@@ -593,6 +598,13 @@ static bool scan_whitespace(State *state, TSLexer *lexer, const bool *valid_symb
                         } else {
                             lexer->result_symbol = LINE_BREAK;
                         }
+                    } else if (valid_symbols[OF_TYPE_CONTINUATION]
+                               && !valid_symbols[ERROR_RECOVERY]
+                               && lookahead_can_start_type(lexer)) {
+                        // `{} of\n  Int16 =>\n  Bool`: a newline after `of` or `=>` followed by a
+                        // type continues the `of` clause; followed by a statement (`a`, `end`),
+                        // it terminates the half-typed `of` clause via LINE_BREAK.
+                        return false;
                     } else {
                         lexer->result_symbol = LINE_BREAK;
                     }
@@ -3288,6 +3300,7 @@ bool tree_sitter_crystal_external_scanner_scan(void *payload, TSLexer *lexer, co
     LOG_SYMBOL(START_OF_PARENLESS_ARGS);
     LOG_SYMBOL(END_OF_RANGE);
     LOG_SYMBOL(START_OF_MACRO_VAR_EXPS);
+    LOG_SYMBOL(OF_TYPE_CONTINUATION);
     LOG_SYMBOL(ERROR_RECOVERY);
 
     bool result = inner_scan(payload, lexer, valid_symbols);
