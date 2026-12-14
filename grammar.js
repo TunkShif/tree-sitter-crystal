@@ -1493,11 +1493,11 @@ module.exports = grammar({
     forall: $ => {
       const constant = alias($._constant_segment, $.constant)
 
-      return seq(
+      return prec.right(seq(
         'forall',
         constant,
         repeat(seq(',', constant)),
-      )
+      ))
     },
 
     param_list: $ => {
@@ -2634,9 +2634,30 @@ module.exports = grammar({
       )
     },
 
+    _declaration_arg_inner: $ => choice(
+      $.method_def,
+      $.abstract_method_def,
+      $.macro_def,
+      $.class_def,
+      $.struct_def,
+      $.module_def,
+      $.enum_def,
+      $.alias,
+    ),
+
+    _declaration_visibility_arg: $ => seq(
+      field('visibility', choice($.private, $.protected)),
+      $._declaration_arg_inner,
+    ),
+
+    _declaration_arg: $ => choice(
+      $._declaration_arg_inner,
+      alias($._declaration_visibility_arg, $.visibility_modifier),
+    ),
+
     argument_list_no_parens: $ => {
       const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out,
-        alias($.keyword_type_declaration, $.type_declaration))
+        alias($.keyword_type_declaration, $.type_declaration), $._declaration_arg)
 
       return prec.right(seq(
         optional($._start_of_parenless_args),
@@ -2648,7 +2669,7 @@ module.exports = grammar({
 
     argument_list_no_parens_with_block: $ => {
       const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out,
-        alias($.keyword_type_declaration, $.type_declaration))
+        alias($.keyword_type_declaration, $.type_declaration), $._declaration_arg)
 
       return prec.right(seq(
         optional($._start_of_parenless_args),
@@ -2665,7 +2686,7 @@ module.exports = grammar({
       // `_` parses as an argument (`each_abbrev(bytes, _) do`); the
       // compiler rejects reading it later, not the parser.
       const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out,
-        alias($.keyword_type_declaration, $.type_declaration), $.underscore)
+        alias($.keyword_type_declaration, $.type_declaration), $.underscore, $._declaration_arg)
 
       return prec.right(seq(
         token.immediate('('),
@@ -2682,7 +2703,7 @@ module.exports = grammar({
       // `_` parses as an argument (`each_abbrev(bytes, _) do`); the
       // compiler rejects reading it later, not the parser.
       const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out,
-        alias($.keyword_type_declaration, $.type_declaration), $.underscore)
+        alias($.keyword_type_declaration, $.type_declaration), $.underscore, $._declaration_arg)
 
       return prec.right(seq(
         token.immediate('('),
