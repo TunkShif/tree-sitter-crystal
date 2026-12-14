@@ -534,3 +534,177 @@ Foo { a: 1 }
         (ERROR)
         arguments: (argument_list
           (integer))))))
+
+================================================================================
+half-typed expression before end in block, def, and class
+================================================================================
+
+produce do |x|
+  u = User.new
+  u.foo =
+end
+
+class A
+  def foo
+    x +
+  end
+
+  def bar
+    y =
+  end
+end
+
+class B
+  def foo(
+  end
+  def bar; end
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    method: (identifier)
+    block: (block
+      params: (param_list
+        (param
+          name: (identifier)))
+      body: (expressions
+        (assign
+          lhs: (identifier)
+          rhs: (call
+            receiver: (constant)
+            method: (identifier)))
+        (assign
+          lhs: (assign_call
+            receiver: (identifier)
+            method: (identifier))
+          rhs: (MISSING identifier)))))
+  (class_def
+    name: (constant)
+    body: (expressions
+      (method_def
+        name: (identifier)
+        body: (expressions
+          (identifier)
+          (ERROR
+            (operator))))
+      (method_def
+        name: (identifier)
+        body: (expressions
+          (identifier)
+          (ERROR)))))
+  (class_def
+    name: (constant)
+    body: (expressions
+      (method_def
+        name: (identifier)
+        (ERROR))
+      (method_def
+        name: (identifier)))))
+
+================================================================================
+half-typed expression before clause keywords (else, elsif, in, then)
+================================================================================
+
+if a
+  u.foo =
+else
+  bar
+end
+
+if a
+  y =
+elsif b
+  bar
+end
+
+if a
+  u.foo =
+elsif b
+  bar
+end
+
+case a
+in 1
+  y =
+in 2
+  bar
+end
+
+case a
+in 1
+  u.foo =
+in 2
+  bar
+end
+
+case a
+in y =
+then
+  bar
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (if
+    cond: (identifier)
+    then: (then
+      (assign
+        lhs: (assign_call
+          receiver: (identifier)
+          method: (identifier))
+        rhs: (MISSING identifier)))
+    else: (else
+      body: (expressions
+        (identifier))))
+  (if
+    cond: (identifier)
+    then: (then
+      (identifier)
+      (ERROR))
+    else: (elsif
+      cond: (identifier)
+      then: (then
+        (identifier))))
+  (if
+    cond: (identifier)
+    then: (then
+      (assign
+        lhs: (assign_call
+          receiver: (identifier)
+          method: (identifier))
+        (ERROR)
+        rhs: (identifier))
+      (identifier)))
+  (case
+    cond: (identifier)
+    (in
+      cond: (integer)
+      body: (expressions
+        (identifier)
+        (ERROR)))
+    (in
+      cond: (integer)
+      body: (expressions
+        (identifier))))
+  (case
+    cond: (identifier)
+    (in
+      cond: (integer)
+      body: (expressions
+        (assign
+          lhs: (assign_call
+            receiver: (identifier)
+            method: (identifier))
+          (ERROR)
+          rhs: (integer))
+        (identifier))))
+  (case
+    cond: (identifier)
+    (in
+      cond: (assign
+        lhs: (identifier)
+        (ERROR)
+        rhs: (identifier)))))

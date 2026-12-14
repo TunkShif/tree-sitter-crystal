@@ -176,6 +176,17 @@ module.exports = grammar({
 
   word: $ => $.identifier,
 
+  reserved: {
+    global: $ => [
+      'end',
+      'else',
+      'elsif',
+      'in',
+      'then',
+    ],
+    none: $ => [],
+  },
+
   precedences: $ => [
     // Operator precedence, as defined by
     // https://crystal-lang.org/reference/1.4/syntax_and_semantics/operators.html#operator-precedence
@@ -1060,7 +1071,7 @@ module.exports = grammar({
       ))
 
       const method = field('method', choice(
-        $.identifier,
+        reserved('none', $.identifier),
         alias($.identifier_method_call, $.identifier),
         alias($.identifier_assign, $.identifier),
         alias($._operator_token, $.operator),
@@ -1069,7 +1080,7 @@ module.exports = grammar({
       const plain_method = choice(
         $._global_method,
         field('method', choice(
-          $.identifier,
+          reserved('none', $.identifier),
           alias($.identifier_method_call, $.identifier),
           alias($.identifier_assign, $.identifier),
         )),
@@ -1174,11 +1185,11 @@ module.exports = grammar({
 
     _base_fun_def: $ => {
       const name = field('name', choice(
-        $.identifier,
+        reserved('none', $.identifier),
         alias($.identifier_method_call, $.identifier),
       ))
       const real_name = seq('=',
-        field('real_name', choice($.identifier, $.constant, $.string)),
+        field('real_name', choice(reserved('none', $.identifier), $.constant, $.string)),
       )
       const params = seq(
         '(', optional(field('params', alias($.fun_param_list, $.param_list))), ')',
@@ -1204,12 +1215,12 @@ module.exports = grammar({
 
     fun_def: $ => {
       const name = field('name', choice(
-        $.identifier,
+        reserved('none', $.identifier),
         alias($.identifier_method_call, $.identifier),
         $.constant,
       ))
       const real_name = seq('=',
-        field('real_name', choice($.identifier, $.constant, $.string)),
+        field('real_name', choice(reserved('none', $.identifier), $.constant, $.string)),
       )
       const params = seq(
         optional($._line_break),
@@ -1264,7 +1275,7 @@ module.exports = grammar({
 
     fun_param: $ => {
       const name = field('name', choice(
-        $.identifier,
+        reserved('none', $.identifier),
         alias($.identifier_method_call, $.identifier),
         $.constant,
         // The compiler accepts `self` as a fun param name (not a def's):
@@ -1323,7 +1334,7 @@ module.exports = grammar({
     ),
 
     c_struct_fields: $ => {
-      const names = seq($.identifier, repeat(seq(',', $.identifier)))
+      const names = seq(reserved('none', $.identifier), repeat(seq(',', reserved('none', $.identifier))))
 
       return seq(
         field('name', names),
@@ -1362,7 +1373,7 @@ module.exports = grammar({
     ),
 
     union_fields: $ => {
-      const names = seq($.identifier, repeat(seq(',', $.identifier)))
+      const names = seq(reserved('none', $.identifier), repeat(seq(',', reserved('none', $.identifier))))
 
       return seq(
         field('name', names),
@@ -1372,8 +1383,8 @@ module.exports = grammar({
     },
 
     global_var: $ => {
-      const name = field('name', seq('$', $.identifier))
-      const real_name = field('real_name', choice($.identifier, $.constant))
+      const name = field('name', seq('$', reserved('none', $.identifier)))
+      const real_name = field('real_name', choice(reserved('none', $.identifier), $.constant))
       const return_type = field('type', seq($._type_field_separator, $._bare_type))
 
       return seq(
@@ -1391,7 +1402,7 @@ module.exports = grammar({
         '.',
       ))
       const name = field('name', choice(
-        $.identifier,
+        reserved('none', $.identifier),
         alias($.identifier_method_call, $.identifier),
         alias($.identifier_assign, $.identifier),
         alias($._operator_token, $.operator),
@@ -1427,7 +1438,7 @@ module.exports = grammar({
 
     _macro_signature: $ => {
       const name = field('name', choice(
-        $.identifier,
+        reserved('none', $.identifier),
         alias($.identifier_method_call, $.identifier),
         alias($._operator_token, $.operator),
         alias('`', $.operator),
@@ -1885,7 +1896,7 @@ module.exports = grammar({
 
     named_type: $ => {
       const name = field('name', choice(
-        $.identifier,
+        reserved('none', $.identifier),
         alias($._constant_segment, $.identifier),
         alias($.identifier_method_call, $.identifier),
         $.string,
@@ -1970,7 +1981,7 @@ module.exports = grammar({
       const receiver = field('receiver', $._expression)
 
       const method = field('method', choice(
-        $.identifier,
+        reserved('none', $.identifier),
         $.constant,
         alias($.identifier_method_call, $.identifier),
         alias($._operator_token, $.operator),
@@ -2233,7 +2244,7 @@ module.exports = grammar({
 
     _global_method: $ => {
       const method = field('method', choice(
-        $.identifier,
+        reserved('none', $.identifier),
         alias($.identifier_method_call, $.identifier),
         alias($.identifier_assign, $.identifier),
       ))
@@ -2388,7 +2399,7 @@ module.exports = grammar({
     // A subset of method calls that can be the LHS of an assignment
     assign_call: $ => {
       const receiver = field('receiver', $._expression)
-      const method_identifier = field('method', $.identifier)
+      const method_identifier = field('method', reserved('none', $.identifier))
 
       return prec('dot_operator', seq(receiver, '.', method_identifier))
     },
@@ -2609,7 +2620,7 @@ module.exports = grammar({
     named_expr: $ => {
       const name = field('name', choice(
         alias($._named_arg_name, $.identifier),
-        $.identifier,
+        reserved('none', $.identifier),
         alias($._constant_segment, $.identifier),
         alias($.identifier_method_call, $.identifier),
         $.string,

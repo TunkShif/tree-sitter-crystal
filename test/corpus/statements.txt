@@ -2145,3 +2145,106 @@ getter when :
       (type_declaration
         var: (identifier)
         type: (constant)))))
+
+================================================================================
+reserved keywords in legitimate name positions
+================================================================================
+
+r.end
+self.end
+r.end = 1
+node.then = x
+node.else = y
+->r.end
+def end; 1; end
+foo(end: 1, in: 2)
+:end
+{end: 1}
+x : {end: Int32, in: String}
+
+lib L
+  fun f(in : Int32, end : Int32, else : Int32, then : Int32)
+  struct S
+    in : Int32
+  end
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    receiver: (identifier)
+    method: (identifier))
+  (call
+    receiver: (self)
+    method: (identifier))
+  (assign
+    lhs: (assign_call
+      receiver: (identifier)
+      method: (identifier))
+    rhs: (integer))
+  (assign
+    lhs: (assign_call
+      receiver: (identifier)
+      method: (identifier))
+    rhs: (identifier))
+  (assign
+    lhs: (assign_call
+      receiver: (identifier)
+      method: (identifier))
+    rhs: (identifier))
+  (method_proc
+    receiver: (identifier)
+    method: (identifier))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (integer)))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (named_expr
+        name: (identifier)
+        (integer))
+      (named_expr
+        name: (identifier)
+        (integer))))
+  (symbol
+    (literal_content))
+  (named_tuple
+    (named_expr
+      name: (identifier)
+      (integer)))
+  (type_declaration
+    var: (identifier)
+    type: (named_tuple_type
+      (named_type
+        name: (identifier)
+        (constant))
+      (named_type
+        name: (identifier)
+        (constant))))
+  (lib_def
+    name: (constant)
+    body: (expressions
+      (fun_def
+        name: (identifier)
+        params: (param_list
+          (fun_param
+            name: (identifier)
+            type: (constant))
+          (fun_param
+            name: (identifier)
+            type: (constant))
+          (fun_param
+            name: (identifier)
+            type: (constant))
+          (fun_param
+            name: (identifier)
+            type: (constant))))
+      (c_struct_def
+        name: (constant)
+        body: (expressions
+          (c_struct_fields
+            name: (identifier)
+            type: (constant)))))))
