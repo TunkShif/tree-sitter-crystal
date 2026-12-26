@@ -351,24 +351,83 @@ static bool is_ident_part(int32_t codepoint) {
 }
 
 static bool is_crystal_keyword(const char *word, size_t len) {
-    static const char *const keywords[] = {
-        "abstract", "alias", "alignof", "annotation", "as", "asm",
-        "begin", "break", "case", "class", "def", "do",
-        "else", "elsif", "end", "ensure", "enum", "extend",
-        "false", "for", "fun", "if", "in", "include",
-        "instance_alignof", "instance_sizeof", "is_a", "lib", "macro", "module",
-        "next", "nil", "of", "offsetof", "out", "pointerof",
-        "private", "protected", "require", "rescue", "responds_to", "return",
-        "select", "self", "sizeof", "struct", "super", "then",
-        "true", "type", "typeof", "uninitialized", "union", "unless",
-        "until", "verbatim", "when", "while", "with", "yield",
-    };
-    for (size_t i = 0; i < sizeof(keywords) / sizeof(keywords[0]); i++) {
-        if (strlen(keywords[i]) == len && memcmp(word, keywords[i], len) == 0) {
-            return true;
-        }
+    switch (len) {
+        case 2:
+            return memcmp(word, "as", 2) == 0
+                || memcmp(word, "do", 2) == 0
+                || memcmp(word, "if", 2) == 0
+                || memcmp(word, "in", 2) == 0
+                || memcmp(word, "of", 2) == 0;
+        case 3:
+            return memcmp(word, "asm", 3) == 0
+                || memcmp(word, "def", 3) == 0
+                || memcmp(word, "end", 3) == 0
+                || memcmp(word, "for", 3) == 0
+                || memcmp(word, "fun", 3) == 0
+                || memcmp(word, "lib", 3) == 0
+                || memcmp(word, "nil", 3) == 0
+                || memcmp(word, "out", 3) == 0;
+        case 4:
+            return memcmp(word, "case", 4) == 0
+                || memcmp(word, "else", 4) == 0
+                || memcmp(word, "enum", 4) == 0
+                || memcmp(word, "is_a", 4) == 0
+                || memcmp(word, "next", 4) == 0
+                || memcmp(word, "self", 4) == 0
+                || memcmp(word, "then", 4) == 0
+                || memcmp(word, "true", 4) == 0
+                || memcmp(word, "type", 4) == 0
+                || memcmp(word, "when", 4) == 0
+                || memcmp(word, "with", 4) == 0;
+        case 5:
+            return memcmp(word, "alias", 5) == 0
+                || memcmp(word, "begin", 5) == 0
+                || memcmp(word, "break", 5) == 0
+                || memcmp(word, "class", 5) == 0
+                || memcmp(word, "elsif", 5) == 0
+                || memcmp(word, "false", 5) == 0
+                || memcmp(word, "macro", 5) == 0
+                || memcmp(word, "super", 5) == 0
+                || memcmp(word, "union", 5) == 0
+                || memcmp(word, "until", 5) == 0
+                || memcmp(word, "while", 5) == 0
+                || memcmp(word, "yield", 5) == 0;
+        case 6:
+            return memcmp(word, "ensure", 6) == 0
+                || memcmp(word, "extend", 6) == 0
+                || memcmp(word, "module", 6) == 0
+                || memcmp(word, "rescue", 6) == 0
+                || memcmp(word, "return", 6) == 0
+                || memcmp(word, "select", 6) == 0
+                || memcmp(word, "sizeof", 6) == 0
+                || memcmp(word, "struct", 6) == 0
+                || memcmp(word, "typeof", 6) == 0
+                || memcmp(word, "unless", 6) == 0;
+        case 7:
+            return memcmp(word, "alignof", 7) == 0
+                || memcmp(word, "include", 7) == 0
+                || memcmp(word, "private", 7) == 0
+                || memcmp(word, "require", 7) == 0;
+        case 8:
+            return memcmp(word, "abstract", 8) == 0
+                || memcmp(word, "offsetof", 8) == 0
+                || memcmp(word, "verbatim", 8) == 0;
+        case 9:
+            return memcmp(word, "pointerof", 9) == 0
+                || memcmp(word, "protected", 9) == 0;
+        case 10:
+            return memcmp(word, "annotation", 10) == 0;
+        case 11:
+            return memcmp(word, "responds_to", 11) == 0;
+        case 13:
+            return memcmp(word, "uninitialized", 13) == 0;
+        case 15:
+            return memcmp(word, "instance_sizeof", 15) == 0;
+        case 16:
+            return memcmp(word, "instance_alignof", 16) == 0;
+        default:
+            return false;
     }
-    return false;
 }
 
 static bool lookahead_can_start_type(TSLexer *lexer) {
@@ -475,8 +534,8 @@ static bool scan_named_arg_or_keyword_type_decl(TSLexer *lexer, const bool *vali
     if (valid_symbols[KEYWORD_TYPE_DECL_NAME]
         && !has_suffix
         && !overflow
-        && is_crystal_keyword(word, len)
-        && (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+        && (lexer->lookahead == ' ' || lexer->lookahead == '\t')
+        && is_crystal_keyword(word, len)) {
         while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
             lex_advance(lexer);
         }
@@ -3352,9 +3411,18 @@ void tree_sitter_crystal_external_scanner_destroy(void *payload) {
 
 unsigned tree_sitter_crystal_external_scanner_serialize(void *payload, char *buffer) {
     State *state = (State *)payload;
+    if (!state->previous_line_continued
+        && !state->macro_state.in_comment
+        && state->macro_state.non_modifier_keyword_can_begin
+        && state->literals.size == 0
+        && state->heredocs.size == 0) {
+        return 0;
+    }
+
     size_t offset = 0;
 
-    buffer[offset++] = (char)state->has_leading_whitespace;
+    // `has_leading_whitespace` is unconditionally reset at the top of
+    // `inner_scan` and does not carry across tokens.
     buffer[offset++] = (char)state->previous_line_continued;
 
     buffer[offset++] = (char)state->macro_state.in_comment;
@@ -3365,9 +3433,11 @@ unsigned tree_sitter_crystal_external_scanner_serialize(void *payload, char *buf
     buffer[offset++] = (char)state->literals.size;
 
     // The literals array can be serialized in one chunk.
-    size_t literal_content_size = state->literals.size * array_elem_size(&state->literals);
-    memcpy(&buffer[offset], state->literals.contents, literal_content_size);
-    offset += literal_content_size;
+    if (state->literals.size > 0) {
+        size_t literal_content_size = state->literals.size * array_elem_size(&state->literals);
+        memcpy(&buffer[offset], state->literals.contents, literal_content_size);
+        offset += literal_content_size;
+    }
 
     // It's safe to cast the heredoc count into a char since it will always be
     // less than MAX_HEREDOC_COUNT.
@@ -3384,8 +3454,10 @@ unsigned tree_sitter_crystal_external_scanner_serialize(void *payload, char *buf
         // always be less than or equal to MAX_HEREDOC_WORD_SIZE.
         buffer[offset++] = (char)heredoc->identifier.size;
 
-        memcpy(&buffer[offset], heredoc->identifier.contents, heredoc->identifier.size);
-        offset += heredoc->identifier.size;
+        if (heredoc->identifier.size > 0) {
+            memcpy(&buffer[offset], heredoc->identifier.contents, heredoc->identifier.size);
+            offset += heredoc->identifier.size;
+        }
     }
 
     assert(offset <= TREE_SITTER_SERIALIZATION_BUFFER_SIZE);
@@ -3395,7 +3467,7 @@ unsigned tree_sitter_crystal_external_scanner_serialize(void *payload, char *buf
 
 #if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
 static_assert(
-    2                                                    // boolean variables
+    1                                                    // previous_line_continued
             + sizeof(MacroState)                         // macro state
             + 1                                          // literals count
             + sizeof(PercentLiteral) * MAX_LITERAL_COUNT // each literal
@@ -3411,16 +3483,17 @@ void tree_sitter_crystal_external_scanner_deserialize(void *payload, const char 
 
     // Any deserialized heredocs will overwrite what's here already, so free the
     // existing heredoc references.
-    free_old_heredoc_identifiers(state);
+    if (state->heredocs.size > 0) {
+        free_old_heredoc_identifiers(state);
+        array_clear(&state->heredocs);
+    }
 
     // Reset the size of the arrays, but don't touch their reserved memory or capacity.
     // We can reuse the same content buffers without freeing and reallocating memory.
-    array_clear(&state->literals);
-    array_clear(&state->heredocs);
+    state->literals.size = 0;
 
     if (length == 0) {
-        // Sometimes this function is called with a length of zero. In that
-        // case we just finish resetting the state.
+        // Default state (also returned by serialize when no state is active).
         state->has_leading_whitespace = false;
         state->previous_line_continued = false;
 
@@ -3429,7 +3502,7 @@ void tree_sitter_crystal_external_scanner_deserialize(void *payload, const char 
     }
 
     size_t offset = 0;
-    state->has_leading_whitespace = (bool)buffer[offset++];
+    state->has_leading_whitespace = false;
     state->previous_line_continued = (bool)buffer[offset++];
 
     state->macro_state.in_comment = (bool)buffer[offset++];
@@ -3437,8 +3510,10 @@ void tree_sitter_crystal_external_scanner_deserialize(void *payload, const char 
 
     // The literals array can be deserialized in one chunk.
     uint8_t literals_size = (uint8_t)buffer[offset++];
-    array_extend(&state->literals, literals_size, &buffer[offset]);
-    offset += literals_size * array_elem_size(&state->literals);
+    if (literals_size > 0) {
+        array_extend(&state->literals, literals_size, &buffer[offset]);
+        offset += literals_size * array_elem_size(&state->literals);
+    }
 
     // Each heredoc must be deserialized individually to handle the identifier buffer.
     uint8_t heredocs_size = (uint8_t)buffer[offset++];
@@ -3452,8 +3527,10 @@ void tree_sitter_crystal_external_scanner_deserialize(void *payload, const char 
         heredoc.started = (bool)buffer[offset++];
 
         uint8_t identifier_size = (uint8_t)buffer[offset++];
-        array_extend(&heredoc.identifier, identifier_size, &buffer[offset]);
-        offset += identifier_size;
+        if (identifier_size > 0) {
+            array_extend(&heredoc.identifier, identifier_size, &buffer[offset]);
+            offset += identifier_size;
+        }
 
         array_push(&state->heredocs, heredoc);
     }
