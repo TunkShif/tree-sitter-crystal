@@ -158,6 +158,7 @@ module.exports = grammar({
     $._end_of_range,
     $._start_of_macro_var_exps,
     $._of_type_continuation,
+    $._in_rescue_body,
 
     // This symbol is not used in the grammar. It signals to the scanner when
     // error recovery mode is active.
@@ -1444,6 +1445,7 @@ module.exports = grammar({
       $._base_method_def,
       optional($._terminator),
       field('body', seq(optional(alias($._statements, $.expressions)))),
+      optional($._in_rescue_body),
       optional($._rescue_else_ensure),
       'end',
     ),
@@ -3007,6 +3009,7 @@ module.exports = grammar({
       'begin',
       optional($._terminator),
       field('body', seq(optional(alias($._statements, $.expressions)))),
+      optional($._in_rescue_body),
       optional($._rescue_else_ensure),
       'end',
     ),

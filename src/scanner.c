@@ -117,6 +117,7 @@ enum Token {
     END_OF_RANGE,
     START_OF_MACRO_VAR_EXPS,
     OF_TYPE_CONTINUATION,
+    IN_RESCUE_BODY,
 
     // Only used when error recovery mode is active
     ERROR_RECOVERY,
@@ -3302,6 +3303,7 @@ bool tree_sitter_crystal_external_scanner_scan(void *payload, TSLexer *lexer, co
     LOG_SYMBOL(END_OF_RANGE);
     LOG_SYMBOL(START_OF_MACRO_VAR_EXPS);
     LOG_SYMBOL(OF_TYPE_CONTINUATION);
+    LOG_SYMBOL(IN_RESCUE_BODY);
     LOG_SYMBOL(ERROR_RECOVERY);
 
     bool result = inner_scan(payload, lexer, valid_symbols);

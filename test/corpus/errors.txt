@@ -864,3 +864,25 @@ end
       cond: (integer)
       body: (expressions
         (identifier)))))
+
+================================================================================
+unclosed method_def at EOF recovers with missing end
+================================================================================
+
+def run(a : Itm)
+  a.foo
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (method_def
+    name: (identifier)
+    params: (param_list
+      (param
+        name: (identifier)
+        type: (constant)))
+    body: (expressions
+      (call
+        receiver: (identifier)
+        method: (identifier)))
+    (MISSING "end")))
