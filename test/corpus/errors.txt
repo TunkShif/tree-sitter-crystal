@@ -708,3 +708,89 @@ end
         lhs: (identifier)
         (ERROR)
         rhs: (identifier)))))
+
+================================================================================
+half-typed expression before rescue and ensure
+================================================================================
+
+def work
+  val =
+rescue ex : IO::Error
+  bar
+ensure
+  baz
+end
+
+def cleanup
+  u.foo =
+ensure
+  close_handle
+end
+
+def calc(a : Int32)
+  x = a +
+rescue ex
+  ex.message
+end
+
+begin
+  u.foo =
+rescue
+  fallback
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (identifier)
+      (ERROR))
+    rescue: (rescue
+      variable: (identifier)
+      type: (constant)
+      body: (expressions
+        (identifier)))
+    ensure: (ensure
+      body: (expressions
+        (identifier))))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (assign
+        lhs: (assign_call
+          receiver: (identifier)
+          method: (identifier))
+        rhs: (MISSING identifier)))
+    ensure: (ensure
+      body: (expressions
+        (identifier))))
+  (method_def
+    name: (identifier)
+    params: (param_list
+      (param
+        name: (identifier)
+        type: (constant)))
+    body: (expressions
+      (assign
+        lhs: (identifier)
+        rhs: (identifier))
+      (ERROR
+        (operator)))
+    rescue: (rescue
+      variable: (identifier)
+      body: (expressions
+        (call
+          receiver: (identifier)
+          method: (identifier)))))
+  (begin
+    body: (expressions
+      (assign
+        lhs: (assign_call
+          receiver: (identifier)
+          method: (identifier))
+        rhs: (MISSING identifier)))
+    rescue: (rescue
+      body: (expressions
+        (identifier)))))

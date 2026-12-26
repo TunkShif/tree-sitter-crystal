@@ -91,10 +91,8 @@ module.exports = grammar({
     $._regular_unless_keyword,
     $._modifier_unless_keyword,
 
-    $._regular_rescue_keyword,
     $._modifier_rescue_keyword,
 
-    $._regular_ensure_keyword,
     $._modifier_ensure_keyword,
 
     $._modulo_operator,
@@ -184,6 +182,8 @@ module.exports = grammar({
       'elsif',
       'in',
       'then',
+      'rescue',
+      'ensure',
     ],
     none: $ => [],
   },
@@ -3006,7 +3006,7 @@ module.exports = grammar({
       const rescue_body = field('body', seq(optional(alias($._statements, $.expressions))))
 
       return seq(
-        alias($._regular_rescue_keyword, 'rescue'),
+        'rescue',
         optional(choice(
           seq(rescue_variable, alias(/:\s/, ':'), rescue_type),
           rescue_variable,
@@ -3018,7 +3018,7 @@ module.exports = grammar({
     },
 
     ensure: $ => seq(
-      alias($._regular_ensure_keyword, 'ensure'),
+      'ensure',
       field('body', optional(alias($._statements, $.expressions))),
     ),
 

@@ -61,10 +61,8 @@ enum Token {
     REGULAR_UNLESS_KEYWORD,
     MODIFIER_UNLESS_KEYWORD,
 
-    REGULAR_RESCUE_KEYWORD,
     MODIFIER_RESCUE_KEYWORD,
 
-    REGULAR_ENSURE_KEYWORD,
     MODIFIER_ENSURE_KEYWORD,
 
     MODULO_OPERATOR,
@@ -422,9 +420,7 @@ static bool emit_reg_or_mod_keyword(TSLexer *lexer, const bool *valid_symbols, T
 
 static bool scan_named_arg_or_keyword_type_decl(TSLexer *lexer, const bool *valid_symbols) {
     bool can_end_with = valid_symbols[END_OF_WITH_EXPRESSSION] && lexer->lookahead == 'y';
-    if (can_end_with) {
-        lexer->mark_end(lexer);
-    }
+    lexer->mark_end(lexer);
 
     char word[24];
     size_t len = 0;
@@ -490,11 +486,13 @@ static bool scan_named_arg_or_keyword_type_decl(TSLexer *lexer, const bool *vali
                 return true;
             }
         } else if (len == 6 && memcmp(word, "rescue", 6) == 0) {
-            if (emit_reg_or_mod_keyword(lexer, valid_symbols, REGULAR_RESCUE_KEYWORD, MODIFIER_RESCUE_KEYWORD)) {
+            if (valid_symbols[MODIFIER_RESCUE_KEYWORD]) {
+                lexer->result_symbol = MODIFIER_RESCUE_KEYWORD;
                 return true;
             }
         } else if (len == 6 && memcmp(word, "ensure", 6) == 0) {
-            if (emit_reg_or_mod_keyword(lexer, valid_symbols, REGULAR_ENSURE_KEYWORD, MODIFIER_ENSURE_KEYWORD)) {
+            if (valid_symbols[MODIFIER_ENSURE_KEYWORD]) {
+                lexer->result_symbol = MODIFIER_ENSURE_KEYWORD;
                 return true;
             }
         }
@@ -3036,7 +3034,7 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
             }
             break;
         case 'e':
-            if (valid_symbols[REGULAR_ENSURE_KEYWORD] || valid_symbols[MODIFIER_ENSURE_KEYWORD]) {
+            if (valid_symbols[MODIFIER_ENSURE_KEYWORD]) {
                 lex_advance(lexer);
                 if (lexer->lookahead != 'n') { return false; }
                 lex_advance(lexer);
@@ -3054,21 +3052,8 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
                     return false;
                 }
 
-                if (valid_symbols[MODIFIER_ENSURE_KEYWORD] && !valid_symbols[REGULAR_ENSURE_KEYWORD]) {
-                    lexer->result_symbol = MODIFIER_ENSURE_KEYWORD;
-                    return true;
-                } else if (valid_symbols[REGULAR_ENSURE_KEYWORD] && !valid_symbols[MODIFIER_ENSURE_KEYWORD]) {
-                    lexer->result_symbol = REGULAR_ENSURE_KEYWORD;
-                    return true;
-                } else {
-                    // Both are valid
-                    assert(valid_symbols[MODIFIER_ENSURE_KEYWORD] && valid_symbols[REGULAR_ENSURE_KEYWORD]);
-
-                    // TODO: currently assuming that the modifier always takes
-                    // precedence here. Is that correct?
-                    lexer->result_symbol = MODIFIER_ENSURE_KEYWORD;
-                    return true;
-                }
+                lexer->result_symbol = MODIFIER_ENSURE_KEYWORD;
+                return true;
             }
             break;
         case 'i':
@@ -3103,7 +3088,7 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
             }
             break;
         case 'r':
-            if (valid_symbols[REGULAR_RESCUE_KEYWORD] || valid_symbols[MODIFIER_RESCUE_KEYWORD]) {
+            if (valid_symbols[MODIFIER_RESCUE_KEYWORD]) {
                 lex_advance(lexer);
                 if (lexer->lookahead != 'e') { return false; }
                 lex_advance(lexer);
@@ -3121,21 +3106,8 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
                     return false;
                 }
 
-                if (valid_symbols[MODIFIER_RESCUE_KEYWORD] && !valid_symbols[REGULAR_RESCUE_KEYWORD]) {
-                    lexer->result_symbol = MODIFIER_RESCUE_KEYWORD;
-                    return true;
-                } else if (valid_symbols[REGULAR_RESCUE_KEYWORD] && !valid_symbols[MODIFIER_RESCUE_KEYWORD]) {
-                    lexer->result_symbol = REGULAR_RESCUE_KEYWORD;
-                    return true;
-                } else {
-                    // Both are valid
-                    assert(valid_symbols[MODIFIER_RESCUE_KEYWORD] && valid_symbols[REGULAR_RESCUE_KEYWORD]);
-
-                    // TODO: currently assuming that the modifier always takes
-                    // precedence here. Is that correct?
-                    lexer->result_symbol = MODIFIER_RESCUE_KEYWORD;
-                    return true;
-                }
+                lexer->result_symbol = MODIFIER_RESCUE_KEYWORD;
+                return true;
             }
             break;
         case 'u':
@@ -3262,9 +3234,7 @@ bool tree_sitter_crystal_external_scanner_scan(void *payload, TSLexer *lexer, co
     LOG_SYMBOL(MODIFIER_IF_KEYWORD);
     LOG_SYMBOL(REGULAR_UNLESS_KEYWORD);
     LOG_SYMBOL(MODIFIER_UNLESS_KEYWORD);
-    LOG_SYMBOL(REGULAR_RESCUE_KEYWORD);
     LOG_SYMBOL(MODIFIER_RESCUE_KEYWORD);
-    LOG_SYMBOL(REGULAR_ENSURE_KEYWORD);
     LOG_SYMBOL(MODIFIER_ENSURE_KEYWORD);
     LOG_SYMBOL(MODULO_OPERATOR);
     LOG_SYMBOL(START_OF_SYMBOL);

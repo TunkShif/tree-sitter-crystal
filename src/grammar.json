@@ -14685,12 +14685,7 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "ALIAS",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_regular_rescue_keyword"
-          },
-          "named": false,
+          "type": "STRING",
           "value": "rescue"
         },
         {
@@ -14788,12 +14783,7 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "ALIAS",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_regular_ensure_keyword"
-          },
-          "named": false,
+          "type": "STRING",
           "value": "ensure"
         },
         {
@@ -16628,15 +16618,7 @@
     },
     {
       "type": "SYMBOL",
-      "name": "_regular_rescue_keyword"
-    },
-    {
-      "type": "SYMBOL",
       "name": "_modifier_rescue_keyword"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_regular_ensure_keyword"
     },
     {
       "type": "SYMBOL",
@@ -16810,6 +16792,14 @@
       {
         "type": "STRING",
         "value": "then"
+      },
+      {
+        "type": "STRING",
+        "value": "rescue"
+      },
+      {
+        "type": "STRING",
+        "value": "ensure"
       }
     ],
     "none": []
