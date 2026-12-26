@@ -143,8 +143,9 @@ module.exports = grammar({
     $.macro_content,
     $.macro_content_nesting,
 
-    // `,` before a closing `}`/`]`/`)` (scanner): a parenless call's
-    // trailing comma, `{0 => f "a",\n}`.
+    // `,` before a closing `}`/`]`/`)` (scanner): lets a delimited
+    // collection or argument list end cleanly after a parenless call,
+    // e.g. `{0 => f "a",\n}` or `[f 1,\n]`.
     $._trailing_comma,
 
     // Lookahead-disambiguated keyword/identifier names (`if:`, `record R, when : T`).
@@ -961,56 +962,42 @@ module.exports = grammar({
       alias($._delimited_string_contents, $.literal_content),
     )),
 
-    array: $ => {
-      const of_type = field('of', prec.right(seq('of', optional($._of_type_continuation), optional($._bare_type))))
+    _array_of_type: $ => field('of', prec.right(seq('of', optional($._of_type_continuation), optional($._bare_type)))),
 
-      return choice(
-        seq(
-          '[',
-          choice($._expression, $.splat),
-          repeat(seq(',', choice($._expression, $.splat))),
-          optional(','),
-          ']',
-          optional(of_type),
-        ),
-        seq(
-          '[',
-          ']',
-          optional(of_type),
-        ),
-      )
-    },
+    array: $ => seq(
+      '[',
+      optional(seq(
+        choice($._expression, $.splat),
+        repeat(seq(',', choice($._expression, $.splat))),
+        optional(choice(alias($._trailing_comma, ','), ',')),
+      )),
+      ']',
+      optional($._array_of_type),
+    ),
 
-    hash: $ => {
-      const of_type = prec.right(seq(
-        'of',
-        optional($._of_type_continuation),
+    _hash_of_type: $ => prec.right(seq(
+      'of',
+      optional($._of_type_continuation),
+      optional(prec.right(seq(
+        field('of_key', $._bare_type),
         optional(prec.right(seq(
-          field('of_key', $._bare_type),
-          optional(prec.right(seq(
-            '=>',
-            optional($._of_type_continuation),
-            optional(field('of_value', $._bare_type)),
-          ))),
+          '=>',
+          optional($._of_type_continuation),
+          optional(field('of_value', $._bare_type)),
         ))),
-      ))
+      ))),
+    )),
 
-      return choice(
-        seq(
-          alias($._start_of_hash_or_tuple, '{'),
-          $.hash_entry,
-          repeat(seq(',', $.hash_entry)),
-          optional(','),
-          '}',
-          optional(of_type),
-        ),
-        seq(
-          alias($._start_of_hash_or_tuple, '{'),
-          '}',
-          optional(of_type),
-        ),
-      )
-    },
+    hash: $ => seq(
+      alias($._start_of_hash_or_tuple, '{'),
+      optional(seq(
+        $.hash_entry,
+        repeat(seq(',', $.hash_entry)),
+        optional(choice(alias($._trailing_comma, ','), ',')),
+      )),
+      '}',
+      optional($._hash_of_type),
+    ),
 
     hash_entry: $ => seq($._expression, '=>', $._expression),
 
@@ -1018,7 +1005,7 @@ module.exports = grammar({
       alias($._start_of_hash_or_tuple, '{'),
       choice($._expression, $.splat),
       repeat(seq(',', choice($._expression, $.splat))),
-      optional(','),
+      optional(choice(alias($._trailing_comma, ','), ',')),
       '}',
     ),
 
@@ -1026,7 +1013,7 @@ module.exports = grammar({
       alias($._start_of_named_tuple, '{'),
       $.named_expr,
       repeat(seq(',', $.named_expr)),
-      optional(','),
+      optional(choice(alias($._trailing_comma, ','), ',')),
       '}',
     ),
 
@@ -1152,17 +1139,21 @@ module.exports = grammar({
         optional(seq(
           args,
           repeat(seq(',', args)),
-          optional(','),
+          optional(choice(alias($._trailing_comma, ','), ',')),
         )),
         ')',
       )
     },
 
+    _end_body: $ => seq(
+      field('body', seq(optional(alias($._statements, $.expressions)))),
+      'end',
+    ),
+
     module_def: $ => seq(
       'module',
       field('name', choice($.constant, $.generic_type)),
-      field('body', seq(optional(alias($._statements, $.expressions)))),
-      'end',
+      $._end_body,
     ),
 
     class_def: $ => seq(
@@ -1172,8 +1163,7 @@ module.exports = grammar({
       optional(seq(
         '<', field('superclass', choice($.constant, $.generic_instance_type)),
       )),
-      field('body', seq(optional(alias($._statements, $.expressions)))),
-      'end',
+      $._end_body,
     ),
 
     struct_def: $ => seq(
@@ -1183,8 +1173,7 @@ module.exports = grammar({
       optional(seq(
         '<', field('superclass', choice($.constant, $.generic_instance_type)),
       )),
-      field('body', seq(optional(alias($._statements, $.expressions)))),
-      'end',
+      $._end_body,
     ),
 
     enum_def: $ => seq(
@@ -1224,13 +1213,10 @@ module.exports = grammar({
       ))
     },
 
-    top_level_fun_def: $ => {
-      return seq(
-        $._base_fun_def,
-        field('body', seq(optional(alias($._statements, $.expressions)))),
-        'end',
-      )
-    },
+    top_level_fun_def: $ => seq(
+      $._base_fun_def,
+      $._end_body,
+    ),
 
     fun_def: $ => {
       const name = field('name', choice(
@@ -1441,13 +1427,17 @@ module.exports = grammar({
       ))
     },
 
-    method_def: $ => seq(
-      $._base_method_def,
-      optional($._terminator),
+    _rescue_end_body: $ => seq(
       field('body', seq(optional(alias($._statements, $.expressions)))),
       optional($._in_rescue_body),
       optional($._rescue_else_ensure),
       'end',
+    ),
+
+    method_def: $ => seq(
+      $._base_method_def,
+      optional($._terminator),
+      $._rescue_end_body,
     ),
 
     abstract_method_def: $ => prec.left(seq(
@@ -1626,7 +1616,7 @@ module.exports = grammar({
       '(',
       $._expression,
       repeat(seq(',', $._expression)),
-      optional(','),
+      optional(choice(alias($._trailing_comma, ','), ',')),
       ')',
     ),
 
@@ -1733,7 +1723,7 @@ module.exports = grammar({
         token.immediate('{'),
         $._expression,
         repeat(seq(',', $._expression)),
-        optional(','),
+        optional(choice(alias($._trailing_comma, ','), ',')),
         '}',
       )
 
@@ -2018,7 +2008,7 @@ module.exports = grammar({
       return seq(
         args,
         repeat(seq(',', args)),
-        optional(','),
+        optional(choice(alias($._trailing_comma, ','), ',')),
       )
     },
 
@@ -2412,7 +2402,7 @@ module.exports = grammar({
       )),
       choice($._implicit_object_call, $.underscore),
       repeat(seq(',', choice($._expression, $._implicit_object_call, $.underscore))),
-      optional(','),
+      optional(choice(alias($._trailing_comma, ','), ',')),
       '}',
     ),
 
@@ -2684,7 +2674,6 @@ module.exports = grammar({
         optional($._start_of_parenless_args),
         args,
         repeat(prec('comma', seq(',', args))),
-        optional(alias($._trailing_comma, ',')),
       ))
     },
 
@@ -2714,7 +2703,7 @@ module.exports = grammar({
         optional(seq(
           args,
           repeat(seq(',', args)),
-          optional(','),
+          optional(choice(alias($._trailing_comma, ','), ',')),
         )),
         ')',
       ))
@@ -2962,9 +2951,7 @@ module.exports = grammar({
       return seq(
         'do',
         optional(params),
-        field('body', seq(optional(alias($._statements, $.expressions)))),
-        optional($._rescue_else_ensure),
-        'end',
+        $._rescue_end_body,
       )
     },
 
@@ -3008,10 +2995,7 @@ module.exports = grammar({
     begin: $ => seq(
       'begin',
       optional($._terminator),
-      field('body', seq(optional(alias($._statements, $.expressions)))),
-      optional($._in_rescue_body),
-      optional($._rescue_else_ensure),
-      'end',
+      $._rescue_end_body,
     ),
 
     rescue: $ => {
@@ -3075,16 +3059,14 @@ module.exports = grammar({
       'while',
       field('cond', $._expression),
       $._terminator,
-      field('body', seq(optional(alias($._statements, $.expressions)))),
-      'end',
+      $._end_body,
     ),
 
     until: $ => seq(
       'until',
       field('cond', $._expression),
       $._terminator,
-      field('body', seq(optional(alias($._statements, $.expressions)))),
-      'end',
+      $._end_body,
     ),
 
     if: $ => {

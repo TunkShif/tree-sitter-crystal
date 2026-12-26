@@ -598,6 +598,10 @@ y = [f 1,
 ]
 z = {k: f 1, # c
 }
+u = g(f 1,
+)
+v = a[f 1,
+]
 w = f 1,
   2
 --------------------------------------------------------------------------------
@@ -630,6 +634,25 @@ w = f 1,
           arguments: (argument_list
             (integer))))
       (comment)))
+  (assign
+    lhs: (identifier)
+    rhs: (call
+      method: (identifier)
+      arguments: (argument_list
+        (call
+          method: (identifier)
+          arguments: (argument_list
+            (integer))))))
+  (assign
+    lhs: (identifier)
+    rhs: (index_call
+      receiver: (identifier)
+      method: (operator)
+      arguments: (argument_list
+        (call
+          method: (identifier)
+          arguments: (argument_list
+            (integer))))))
   (assign
     lhs: (identifier)
     rhs: (call
