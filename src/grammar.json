@@ -12400,6 +12400,10 @@
             {
               "type": "SYMBOL",
               "name": "out"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "annotation"
             }
           ]
         }
@@ -12483,6 +12487,10 @@
           },
           "named": true,
           "value": "visibility_modifier"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "annotation"
         }
       ]
     },

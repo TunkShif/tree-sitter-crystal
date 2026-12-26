@@ -2443,3 +2443,61 @@ end
         name: (identifier)
         body: (expressions
           (macro_content))))))
+
+================================================================================
+annotations as macro call arguments
+================================================================================
+
+Marten::DB::Field::BigInt.contribute_to_model(
+  SteamPlayer,
+  id,
+  @[Marten::DB::Field::Registration(id: :big_int)],
+  {primary_key: true, auto: true}
+)
+
+register @[MyAnn]
+register @[MyAnn(1, key: :val)], ann: @[OtherAnn]
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    receiver: (constant)
+    method: (identifier)
+    arguments: (argument_list
+      (constant)
+      (identifier)
+      (annotation
+        (constant)
+        arguments: (argument_list
+          (named_expr
+            name: (identifier)
+            (symbol
+              (literal_content)))))
+      (named_tuple
+        (named_expr
+          name: (identifier)
+          (true))
+        (named_expr
+          name: (identifier)
+          (true)))))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (annotation
+        (constant))))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (annotation
+        (constant)
+        arguments: (argument_list
+          (integer)
+          (named_expr
+            name: (identifier)
+            (symbol
+              (literal_content)))))
+      (named_expr
+        name: (identifier)
+        (annotation
+          (constant))))))

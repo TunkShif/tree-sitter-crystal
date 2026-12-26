@@ -618,11 +618,23 @@
       "required": false,
       "types": [
         {
+          "type": "abstract_method_def",
+          "named": true
+        },
+        {
+          "type": "alias",
+          "named": true
+        },
+        {
           "type": "alignof",
           "named": true
         },
         {
           "type": "and",
+          "named": true
+        },
+        {
+          "type": "annotation",
           "named": true
         },
         {
@@ -666,6 +678,10 @@
           "named": true
         },
         {
+          "type": "class_def",
+          "named": true
+        },
+        {
           "type": "class_type",
           "named": true
         },
@@ -691,6 +707,10 @@
         },
         {
           "type": "double_splat_type",
+          "named": true
+        },
+        {
+          "type": "enum_def",
           "named": true
         },
         {
@@ -754,6 +774,10 @@
           "named": true
         },
         {
+          "type": "macro_def",
+          "named": true
+        },
+        {
           "type": "macro_expression",
           "named": true
         },
@@ -782,7 +806,15 @@
           "named": true
         },
         {
+          "type": "method_def",
+          "named": true
+        },
+        {
           "type": "method_proc",
+          "named": true
+        },
+        {
+          "type": "module_def",
           "named": true
         },
         {
@@ -890,6 +922,10 @@
           "named": true
         },
         {
+          "type": "struct_def",
+          "named": true
+        },
+        {
           "type": "symbol",
           "named": true
         },
@@ -927,6 +963,10 @@
         },
         {
           "type": "until",
+          "named": true
+        },
+        {
+          "type": "visibility_modifier",
           "named": true
         },
         {
@@ -13258,6 +13298,10 @@
         },
         {
           "type": "and",
+          "named": true
+        },
+        {
+          "type": "annotation",
           "named": true
         },
         {

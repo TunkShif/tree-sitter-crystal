@@ -2637,7 +2637,7 @@ module.exports = grammar({
       return seq(
         name,
         token.immediate(':'),
-        choice($._expression, $.out),
+        choice($._expression, $.out, $.annotation),
       )
     },
 
@@ -2660,6 +2660,7 @@ module.exports = grammar({
     _declaration_arg: $ => choice(
       $._declaration_arg_inner,
       alias($._declaration_visibility_arg, $.visibility_modifier),
+      $.annotation,
     ),
 
     argument_list_no_parens: $ => {
