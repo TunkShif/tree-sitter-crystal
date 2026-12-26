@@ -110,6 +110,7 @@ enum Token {
     // Lookahead-disambiguated keyword/identifier names (`if:`, `record R, when : T`)
     NAMED_ARG_NAME,
     KEYWORD_TYPE_DECL_NAME,
+    WHEN_DOT_RECEIVER,
 
     // Never returned
     START_OF_PARENLESS_ARGS,
@@ -458,6 +459,17 @@ static bool scan_named_arg_or_keyword_type_decl(TSLexer *lexer, const bool *vali
     }
 
     lexer->mark_end(lexer);
+
+    if (!has_suffix && !overflow && at_boundary
+        && len == 4 && memcmp(word, "when", 4) == 0
+        && valid_symbols[WHEN_DOT_RECEIVER] && lexer->lookahead == '.') {
+        lex_advance(lexer);
+        if (is_ident_start(lexer->lookahead)) {
+            lexer->result_symbol = WHEN_DOT_RECEIVER;
+            return true;
+        }
+        return false;
+    }
 
     if (valid_symbols[KEYWORD_TYPE_DECL_NAME]
         && !has_suffix
@@ -3147,6 +3159,24 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
                 }
             }
             break;
+        case 'w':
+            if (!valid_symbols[ERROR_RECOVERY] && valid_symbols[WHEN_DOT_RECEIVER]) {
+                lex_advance(lexer);
+                if (lexer->lookahead != 'h') { return false; }
+                lex_advance(lexer);
+                if (lexer->lookahead != 'e') { return false; }
+                lex_advance(lexer);
+                if (lexer->lookahead != 'n') { return false; }
+                lex_advance(lexer);
+                lexer->mark_end(lexer);
+                if (lexer->lookahead != '.') { return false; }
+                lex_advance(lexer);
+                if (is_ident_start(lexer->lookahead)) {
+                    lexer->result_symbol = WHEN_DOT_RECEIVER;
+                    return true;
+                }
+            }
+            break;
         case 'y':
             if (valid_symbols[END_OF_WITH_EXPRESSSION]) {
                 // We don't want to consume the yield keyword
@@ -3267,6 +3297,7 @@ bool tree_sitter_crystal_external_scanner_scan(void *payload, TSLexer *lexer, co
     LOG_SYMBOL(TRAILING_COMMA);
     LOG_SYMBOL(NAMED_ARG_NAME);
     LOG_SYMBOL(KEYWORD_TYPE_DECL_NAME);
+    LOG_SYMBOL(WHEN_DOT_RECEIVER);
     LOG_SYMBOL(START_OF_PARENLESS_ARGS);
     LOG_SYMBOL(END_OF_RANGE);
     LOG_SYMBOL(START_OF_MACRO_VAR_EXPS);

@@ -2155,13 +2155,19 @@ self.end
 r.end = 1
 r.rescue
 r.ensure = 1
+r.when
 node.then = x
 node.else = y
 ->r.end
 def end; 1; end
 def rescue; 1; end
 def ensure; 1; end
-foo(end: 1, in: 2, rescue: 3, ensure: 4)
+def when; 1; end
+foo(end: 1, in: 2, rescue: 3, ensure: 4, when: 5)
+node.whens.each do |when|
+  type = guess_type(when.body)
+  when.body = 1
+end
 :end
 {end: 1}
 x : {end: Int32, in: String}
@@ -2195,6 +2201,9 @@ end
       receiver: (identifier)
       method: (identifier))
     rhs: (integer))
+  (call
+    receiver: (identifier)
+    method: (identifier))
   (assign
     lhs: (assign_call
       receiver: (identifier)
@@ -2208,6 +2217,10 @@ end
   (method_proc
     receiver: (identifier)
     method: (identifier))
+  (method_def
+    name: (identifier)
+    body: (expressions
+      (integer)))
   (method_def
     name: (identifier)
     body: (expressions
@@ -2234,7 +2247,33 @@ end
         (integer))
       (named_expr
         name: (identifier)
+        (integer))
+      (named_expr
+        name: (identifier)
         (integer))))
+  (call
+    receiver: (call
+      receiver: (identifier)
+      method: (identifier))
+    method: (identifier)
+    block: (block
+      params: (param_list
+        (param
+          name: (identifier)))
+      body: (expressions
+        (assign
+          lhs: (identifier)
+          rhs: (call
+            method: (identifier)
+            arguments: (argument_list
+              (call
+                receiver: (identifier)
+                method: (identifier)))))
+        (assign
+          lhs: (assign_call
+            receiver: (identifier)
+            method: (identifier))
+          rhs: (integer)))))
   (symbol
     (literal_content))
   (named_tuple

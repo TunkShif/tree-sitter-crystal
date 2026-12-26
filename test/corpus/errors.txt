@@ -794,3 +794,73 @@ end
     rescue: (rescue
       body: (expressions
         (identifier)))))
+
+================================================================================
+half-typed expression before when
+================================================================================
+
+case a
+when 1
+  y =
+when 2
+  bar
+end
+
+case tok
+when .ident?
+  x =
+when .const?
+  y = x
+end
+
+case n
+when 1
+  u.foo =
+when 2, 3
+  bar
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (case
+    cond: (identifier)
+    (when
+      cond: (integer)
+      body: (expressions
+        (identifier)
+        (ERROR)))
+    (when
+      cond: (integer)
+      body: (expressions
+        (identifier))))
+  (case
+    cond: (identifier)
+    (when
+      cond: (implicit_object_call
+        method: (identifier))
+      body: (expressions
+        (identifier)
+        (ERROR)))
+    (when
+      cond: (implicit_object_call
+        method: (identifier))
+      body: (expressions
+        (assign
+          lhs: (identifier)
+          rhs: (identifier)))))
+  (case
+    cond: (identifier)
+    (when
+      cond: (integer)
+      body: (expressions
+        (assign
+          lhs: (assign_call
+            receiver: (identifier)
+            method: (identifier))
+          rhs: (MISSING identifier))))
+    (when
+      cond: (integer)
+      cond: (integer)
+      body: (expressions
+        (identifier)))))

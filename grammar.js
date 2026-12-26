@@ -150,6 +150,7 @@ module.exports = grammar({
     // Lookahead-disambiguated keyword/identifier names (`if:`, `record R, when : T`).
     $._named_arg_name,
     $._keyword_type_decl_name,
+    $._when_dot_receiver,
 
     // These symbols are never actually returned. They signal the current scope
     // to the scanner.
@@ -177,6 +178,16 @@ module.exports = grammar({
 
   reserved: {
     global: $ => [
+      'end',
+      'else',
+      'elsif',
+      'in',
+      'then',
+      'rescue',
+      'ensure',
+      'when',
+    ],
+    block_param: $ => [
       'end',
       'else',
       'elsif',
@@ -1985,7 +1996,7 @@ module.exports = grammar({
     )),
 
     _dot_call: $ => {
-      const receiver = field('receiver', $._expression)
+      const receiver = field('receiver', choice($._expression, alias($._when_dot_receiver, $.identifier)))
 
       const method = field('method', choice(
         reserved('none', $.identifier),
@@ -2405,7 +2416,7 @@ module.exports = grammar({
 
     // A subset of method calls that can be the LHS of an assignment
     assign_call: $ => {
-      const receiver = field('receiver', $._expression)
+      const receiver = field('receiver', choice($._expression, alias($._when_dot_receiver, $.identifier)))
       const method_identifier = field('method', reserved('none', $.identifier))
 
       return prec('dot_operator', seq(receiver, '.', method_identifier))
@@ -2906,11 +2917,11 @@ module.exports = grammar({
       field('type', $._bare_type),
     ),
 
-    block_body_param: $ => field('name', choice($.identifier, $.underscore)),
+    block_body_param: $ => field('name', choice(reserved('block_param', $.identifier), $.underscore)),
 
     block_body_splat_param: $ => seq(
       '*',
-      field('name', choice($.identifier, $.underscore)),
+      field('name', choice(reserved('block_param', $.identifier), $.underscore)),
     ),
 
     _block_body_nested_param: $ => {
