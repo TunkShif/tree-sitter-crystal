@@ -886,3 +886,26 @@ def run(a : Itm)
         receiver: (identifier)
         method: (identifier)))
     (MISSING "end")))
+
+================================================================================
+unclosed def param list before end preserves sibling def
+================================================================================
+
+class A
+  def foo(
+  end
+  def bar
+  end
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (class_def
+    name: (constant)
+    body: (expressions
+      (method_def
+        name: (identifier)
+        (ERROR))
+      (method_def
+        name: (identifier)))))

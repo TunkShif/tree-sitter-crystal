@@ -941,13 +941,12 @@ end
     name: (identifier)
     body: (expressions
       (macro_content)
-      (macro_if
-        cond: (true)
-        then: (expressions
-          (macro_content)
-          (macro_content
-            (literal_content))
-          (macro_content)))
+      (macro_content)
+      (macro_content)
+      (macro_content
+        (literal_content))
+      (macro_content)
+      (macro_content)
       (macro_content))))
 
 ==========================================
@@ -1291,4 +1290,114 @@ end
               (named_expr
                 name: (identifier)
                 (integer))))))
+      (macro_content))))
+
+================================================================================
+escaped macro tags with nested interpolation and macro_def nesting
+================================================================================
+{% for n in [8, 16, 32, 64, 128] %}
+  def to_i{{n}} : Int{{n}}
+    \{% if Int{{n}} == LibGMP::SI %}
+      LibGMP.get_si(self)
+    \{% elsif Int{{n}}::MAX < LibGMP::SI::MAX %}
+      LibGMP::SI.new(self).to_i{{n}}
+    \{% else %}
+      to_primitive_i(Int{{n}})
+    \{% end %}
+  end
+{% end %}
+
+macro outer
+  \{% begin %}
+    \{% unless false %}
+      \{% for item in items %}
+        \{% verbatim do %}
+          def inner
+            \{{ x }}
+            \%v = {{ y }}
+          end
+        \{% end %}
+      \{% end %}
+    \{% end %}
+  \{% end %}
+end
+
+macro multi_stmt_escaped
+  \{%
+     if true
+       if false
+         x = 1
+       end
+     end
+  %}
+end
+--------------------------------------------------------------------------------
+
+(expressions
+  (macro_for
+    var: (identifier)
+    cond: (array
+      (integer)
+      (integer)
+      (integer)
+      (integer)
+      (integer))
+    body: (expressions
+      (macro_content)
+      (macro_expression
+        (identifier))
+      (macro_content)
+      (macro_expression
+        (identifier))
+      (macro_content)
+      (macro_expression
+        (identifier))
+      (macro_content)
+      (macro_expression
+        (identifier))
+      (macro_content)
+      (macro_expression
+        (identifier))
+      (macro_content)
+      (macro_expression
+        (identifier))
+      (macro_content)))
+  (macro_def
+    name: (identifier)
+    body: (expressions
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_expression
+        (identifier))
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)))
+  (macro_def
+    name: (identifier)
+    body: (expressions
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_content)
       (macro_content))))

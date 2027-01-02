@@ -142,16 +142,18 @@ module.exports = grammar({
 
     $.macro_content,
     $.macro_content_nesting,
+    $._escaped_macro_for,
 
     // `,` before a closing `}`/`]`/`)` (scanner): lets a delimited
     // collection or argument list end cleanly after a parenless call,
     // e.g. `{0 => f "a",\n}` or `[f 1,\n]`.
     $._trailing_comma,
 
-    // Lookahead-disambiguated keyword/identifier names (`if:`, `record R, when : T`).
+    // Lookahead-disambiguated keyword/identifier names (`if:`, `record R, when : T`, `def f(end _end)`).
     $._named_arg_name,
     $._keyword_type_decl_name,
     $._when_dot_receiver,
+    $._keyword_extern_param_name,
 
     // These symbols are never actually returned. They signal the current scope
     // to the scanner.
@@ -444,7 +446,7 @@ module.exports = grammar({
         alias($.string, $.macro_content),
         alias($.macro_content_nesting, $.macro_content),
         seq(
-          alias(choice(...nesting_constructs), $.macro_content),
+          alias(choice(...nesting_constructs, $._escaped_macro_for), $.macro_content),
           repeat($._macro_def_content),
           alias('end', $.macro_content),
         ),
@@ -1528,7 +1530,11 @@ module.exports = grammar({
     },
 
     param: $ => {
-      const extern_name = field('extern_name', $.identifier)
+      const extern_name = field('extern_name', choice(
+        $.identifier,
+        alias($._keyword_extern_param_name, $.identifier),
+        $.string,
+      ))
       const name = field('name', choice(
         $.identifier,
         alias($.identifier_method_call, $.identifier),

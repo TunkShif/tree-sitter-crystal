@@ -102,15 +102,17 @@ enum Token {
     MACRO_DELIMITER_ELSIF,
     MACRO_CONTENT,
     MACRO_CONTENT_NESTING,
+    ESCAPED_MACRO_FOR,
 
     // `,` directly before a closing `}`, `]` or `)`: ends a parenless
     // call's arguments (`{0 => f "a",\n}`)
     TRAILING_COMMA,
 
-    // Lookahead-disambiguated keyword/identifier names (`if:`, `record R, when : T`)
+    // Lookahead-disambiguated keyword/identifier names (`if:`, `record R, when : T`, `def f(end _end)`)
     NAMED_ARG_NAME,
     KEYWORD_TYPE_DECL_NAME,
     WHEN_DOT_RECEIVER,
+    KEYWORD_EXTERN_PARAM_NAME,
 
     // Never returned
     START_OF_PARENLESS_ARGS,
@@ -430,6 +432,129 @@ static bool is_crystal_keyword(const char *word, size_t len) {
     }
 }
 
+static bool is_reserved_extern_param_keyword(const char *word, size_t len) {
+    switch (len) {
+        case 2:
+            return memcmp(word, "in", 2) == 0;
+        case 3:
+            return memcmp(word, "end", 3) == 0;
+        case 4:
+            return memcmp(word, "else", 4) == 0
+                || memcmp(word, "then", 4) == 0
+                || memcmp(word, "when", 4) == 0;
+        case 5:
+            return memcmp(word, "elsif", 5) == 0;
+        case 6:
+            return memcmp(word, "ensure", 6) == 0
+                || memcmp(word, "rescue", 6) == 0;
+        default:
+            return false;
+    }
+}
+
+// Crystal's `Parser#invalid_internal_name?` plus globally reserved block/clause
+// keywords (which cannot be matched by `$.identifier` in `param.name`).
+static bool is_invalid_internal_param_keyword(const char *word, size_t len) {
+    switch (len) {
+        case 2:
+            return memcmp(word, "if", 2) == 0
+                || memcmp(word, "in", 2) == 0;
+        case 3:
+            return memcmp(word, "asm", 3) == 0
+                || memcmp(word, "def", 3) == 0
+                || memcmp(word, "end", 3) == 0
+                || memcmp(word, "fun", 3) == 0
+                || memcmp(word, "lib", 3) == 0
+                || memcmp(word, "nil", 3) == 0
+                || memcmp(word, "out", 3) == 0;
+        case 4:
+            return memcmp(word, "case", 4) == 0
+                || memcmp(word, "else", 4) == 0
+                || memcmp(word, "enum", 4) == 0
+                || memcmp(word, "next", 4) == 0
+                || memcmp(word, "self", 4) == 0
+                || memcmp(word, "then", 4) == 0
+                || memcmp(word, "true", 4) == 0
+                || memcmp(word, "when", 4) == 0
+                || memcmp(word, "with", 4) == 0;
+        case 5:
+            return memcmp(word, "alias", 5) == 0
+                || memcmp(word, "begin", 5) == 0
+                || memcmp(word, "break", 5) == 0
+                || memcmp(word, "class", 5) == 0
+                || memcmp(word, "elsif", 5) == 0
+                || memcmp(word, "false", 5) == 0
+                || memcmp(word, "macro", 5) == 0
+                || memcmp(word, "until", 5) == 0
+                || memcmp(word, "while", 5) == 0
+                || memcmp(word, "yield", 5) == 0;
+        case 6:
+            return memcmp(word, "ensure", 6) == 0
+                || memcmp(word, "extend", 6) == 0
+                || memcmp(word, "module", 6) == 0
+                || memcmp(word, "rescue", 6) == 0
+                || memcmp(word, "return", 6) == 0
+                || memcmp(word, "select", 6) == 0
+                || memcmp(word, "sizeof", 6) == 0
+                || memcmp(word, "struct", 6) == 0
+                || memcmp(word, "typeof", 6) == 0
+                || memcmp(word, "unless", 6) == 0;
+        case 7:
+            return memcmp(word, "alignof", 7) == 0
+                || memcmp(word, "include", 7) == 0
+                || memcmp(word, "private", 7) == 0
+                || memcmp(word, "require", 7) == 0;
+        case 8:
+            return memcmp(word, "abstract", 8) == 0
+                || memcmp(word, "offsetof", 8) == 0;
+        case 9:
+            return memcmp(word, "pointerof", 9) == 0
+                || memcmp(word, "protected", 9) == 0;
+        case 15:
+            return memcmp(word, "instance_sizeof", 15) == 0;
+        case 16:
+            return memcmp(word, "instance_alignof", 16) == 0;
+        default:
+            return false;
+    }
+}
+
+static bool lookahead_can_start_internal_param(TSLexer *lexer) {
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+        lex_advance(lexer);
+    }
+    int32_t c = lexer->lookahead;
+    if (c == '@') {
+        lex_advance(lexer);
+        if (lexer->lookahead == '@') {
+            lex_advance(lexer);
+        }
+        return is_ident_start(lexer->lookahead);
+    }
+    if (c == '%') {
+        lex_advance(lexer);
+        return is_ident_part(lexer->lookahead);
+    }
+    if (!is_ident_start(c)) {
+        return false;
+    }
+    char word[24];
+    size_t len = 0;
+    bool overflow = false;
+    while (is_ident_part(lexer->lookahead)) {
+        if (lexer->lookahead < 0x80 && len < sizeof(word)) {
+            word[len++] = (char)lexer->lookahead;
+        } else {
+            overflow = true;
+        }
+        lex_advance(lexer);
+    }
+    if (overflow || next_char_is_identifier(lexer)) {
+        return true;
+    }
+    return !is_invalid_internal_param_keyword(word, len);
+}
+
 static bool lookahead_can_start_type(TSLexer *lexer) {
     while (iswspace(lexer->lookahead)) {
         lex_advance(lexer);
@@ -498,7 +623,8 @@ static bool scan_named_arg_or_keyword_type_decl(TSLexer *lexer, const bool *vali
 
     bool at_boundary = !next_char_is_identifier(lexer);
     bool has_suffix = false;
-    if (valid_symbols[NAMED_ARG_NAME] && (lexer->lookahead == '?' || lexer->lookahead == '!')) {
+    if ((valid_symbols[NAMED_ARG_NAME] || valid_symbols[KEYWORD_EXTERN_PARAM_NAME])
+        && (lexer->lookahead == '?' || lexer->lookahead == '!')) {
         lex_advance(lexer);
         has_suffix = true;
     }
@@ -519,6 +645,14 @@ static bool scan_named_arg_or_keyword_type_decl(TSLexer *lexer, const bool *vali
     }
 
     lexer->mark_end(lexer);
+
+    if (valid_symbols[KEYWORD_EXTERN_PARAM_NAME]
+        && (lexer->lookahead == ' ' || lexer->lookahead == '\t')
+        && (has_suffix || (!overflow && at_boundary && is_reserved_extern_param_keyword(word, len)))
+        && lookahead_can_start_internal_param(lexer)) {
+        lexer->result_symbol = KEYWORD_EXTERN_PARAM_NAME;
+        return true;
+    }
 
     if (!has_suffix && !overflow && at_boundary
         && len == 4 && memcmp(word, "when", 4) == 0
@@ -1118,6 +1252,76 @@ static ScanResult scan_macro_contents(State *state, TSLexer *lexer, const bool *
         // while
 
         switch (lexer->lookahead) {
+            case '\\':
+                lexer->mark_end(lexer);
+                lex_advance(lexer);
+
+                if (lexer->lookahead == '{') {
+                    lex_advance(lexer);
+                    if (lexer->lookahead == '%') {
+                        lex_advance(lexer);
+                        // Escaped `\{% ... %}` is literal macro content in Crystal
+                        // (lexer.cr#next_macro_token). Leave `keyword_can_begin` and
+                        // `non_modifier_keyword_can_begin` true so leading `if`,
+                        // `unless`, `begin`, `do`, and `end` balance nesting inside
+                        // `macro_def` (handling both `\{% if %}...\{% end %}` and
+                        // multi-statement `\{%\n if ...\n end\n%}`). For `\{% for`,
+                        // emit ESCAPED_MACRO_FOR when nesting is active so `\{% for %}`
+                        // pairs with its `\{% end %}`.
+                        bool consumed_ident = false;
+                        if (nesting && !state->macro_state.in_comment && valid_symbols[ESCAPED_MACRO_FOR]) {
+                            while (iswspace(lexer->lookahead)) {
+                                lex_advance(lexer);
+                            }
+                            if (lexer->lookahead == 'f') {
+                                if (match_macro_keyword(lexer, "for")) {
+                                    if (found_content) {
+                                        return SR_STOP;
+                                    }
+                                    lexer->mark_end(lexer);
+                                    state->macro_state.non_modifier_keyword_can_begin = false;
+                                    lexer->result_symbol = ESCAPED_MACRO_FOR;
+                                    return SR_STOP;
+                                }
+                                consumed_ident = true;
+                            }
+                        }
+                        found_content = true;
+                        keyword_can_begin = !consumed_ident;
+                        state->macro_state.non_modifier_keyword_can_begin = !consumed_ident;
+                        lexer->mark_end(lexer);
+                        continue;
+                    } else if (lexer->lookahead == '{') {
+                        lex_advance(lexer);
+                        found_content = true;
+                        keyword_can_begin = false;
+                        state->macro_state.non_modifier_keyword_can_begin = false;
+                        lexer->mark_end(lexer);
+                        continue;
+                    }
+                    found_content = true;
+                    keyword_can_begin = true;
+                    state->macro_state.non_modifier_keyword_can_begin = true;
+                    lexer->mark_end(lexer);
+                    continue;
+                } else if (lexer->lookahead == '%') {
+                    // Escaped `\%` (e.g. `\%var`) is literal macro content.
+                    lex_advance(lexer);
+                    found_content = true;
+                    keyword_can_begin = false;
+                    state->macro_state.non_modifier_keyword_can_begin = false;
+                    lexer->mark_end(lexer);
+                    continue;
+                }
+
+                // Any other `\` (including the first `\` of `\\{%`): consume only
+                // the single backslash so the next iteration handles the rest.
+                found_content = true;
+                keyword_can_begin = false;
+                state->macro_state.non_modifier_keyword_can_begin = false;
+                lexer->mark_end(lexer);
+                continue;
+
             case '{':
                 lexer->mark_end(lexer);
 
@@ -1211,8 +1415,15 @@ static ScanResult scan_macro_contents(State *state, TSLexer *lexer, const bool *
                 // operator. In any case, if/unless is a modifier after this point.
                 state->macro_state.non_modifier_keyword_can_begin = false;
 
+                // `%}` in macro text is literal (e.g. the closing delimiter of an
+                // escaped `\{% ... %}` tag); only the parser inside `{% ... %}`
+                // closes on `%}`, and `macro_content` is not valid there.
                 if (lexer->lookahead == '}') {
-                    RETURN_CONTENT;
+                    lex_advance(lexer);
+                    found_content = true;
+                    keyword_can_begin = true;
+                    lexer->mark_end(lexer);
+                    continue;
                 } else if (lexer->lookahead == 'i'
                     || lexer->lookahead == 'q'
                     || lexer->lookahead == 'Q'
@@ -2201,7 +2412,9 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
     }
 
     if (!valid_symbols[ERROR_RECOVERY]
-        && (valid_symbols[NAMED_ARG_NAME] || valid_symbols[KEYWORD_TYPE_DECL_NAME])
+        && (valid_symbols[NAMED_ARG_NAME]
+            || valid_symbols[KEYWORD_TYPE_DECL_NAME]
+            || valid_symbols[KEYWORD_EXTERN_PARAM_NAME])
         && is_ident_start(lexer->lookahead)) {
         return scan_named_arg_or_keyword_type_decl(lexer, valid_symbols);
     }
@@ -3354,10 +3567,12 @@ bool tree_sitter_crystal_external_scanner_scan(void *payload, TSLexer *lexer, co
     LOG_SYMBOL(MACRO_DELIMITER_ELSIF);
     LOG_SYMBOL(MACRO_CONTENT);
     LOG_SYMBOL(MACRO_CONTENT_NESTING);
+    LOG_SYMBOL(ESCAPED_MACRO_FOR);
     LOG_SYMBOL(TRAILING_COMMA);
     LOG_SYMBOL(NAMED_ARG_NAME);
     LOG_SYMBOL(KEYWORD_TYPE_DECL_NAME);
     LOG_SYMBOL(WHEN_DOT_RECEIVER);
+    LOG_SYMBOL(KEYWORD_EXTERN_PARAM_NAME);
     LOG_SYMBOL(START_OF_PARENLESS_ARGS);
     LOG_SYMBOL(END_OF_RANGE);
     LOG_SYMBOL(START_OF_MACRO_VAR_EXPS);

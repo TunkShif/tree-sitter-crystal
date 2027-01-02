@@ -2566,3 +2566,161 @@ register @[MyAnn(1, key: :val)], ann: @[OtherAnn]
         name: (identifier)
         (annotation
           (constant))))))
+
+================================================================================
+keyword and string external parameter names
+================================================================================
+
+def copy_with(
+  start _start = @start,
+  end _end : UInt32 = @end,
+  when _when : Int64 = @when,
+  in type : Int32 = 1,
+  else _else = 2,
+  elsif _elsif = 3,
+  ensure _ensure = 4,
+  rescue _rescue = 5,
+  then _then = 6,
+  as? _as = 7,
+  is_a? _is_a = 8,
+  nil? _nil = 9,
+  responds_to? _resp = 10,
+  foo? _foo = 11,
+  bar! _bar = 12,
+  "foo bar" _str = 13,
+)
+end
+
+def with_vars(end @x = 1, when @@y = 2)
+end
+
+abstract def abs_kw(end _end : Int32, nil? _n : Bool)
+
+macro m_kw(end _end = 1, when _when = 2, nil? _n = 3)
+  def gen(when %a = {{_when}})
+  end
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (method_def
+    name: (identifier)
+    params: (param_list
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (instance_var))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        type: (constant)
+        default: (instance_var))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        type: (constant)
+        default: (instance_var))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        type: (constant)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (string
+          (literal_content))
+        name: (identifier)
+        default: (integer))))
+  (method_def
+    name: (identifier)
+    params: (param_list
+      (param
+        extern_name: (identifier)
+        name: (instance_var)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (class_var)
+        default: (integer))))
+  (abstract_method_def
+    name: (identifier)
+    params: (param_list
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        type: (constant))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        type: (constant))))
+  (macro_def
+    name: (identifier)
+    params: (param_list
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer))
+      (param
+        extern_name: (identifier)
+        name: (identifier)
+        default: (integer)))
+    body: (expressions
+      (macro_content)
+      (macro_content)
+      (macro_content)
+      (macro_var
+        name: (identifier))
+      (macro_content)
+      (macro_expression
+        (identifier))
+      (macro_content)
+      (macro_content)
+      (macro_content))))
